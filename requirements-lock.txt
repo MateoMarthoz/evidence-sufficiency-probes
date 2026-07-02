@@ -1,0 +1,39 @@
+# Pinned versions from local dev venv (Mac). Regenerate on A100 after smoke test:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+#   pip install -r requirements.txt
+#   pip freeze > requirements-lock.txt
+
+accelerate==1.14.0
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.1
+aiosignal==1.4.0
+attrs==26.1.0
+certifi==2026.6.17
+charset-normalizer==3.4.7
+datasets==5.0.0
+dill==0.4.1
+filelock==3.29.4
+frozenlist==1.8.0
+fsspec==2026.4.0
+hf-xet==1.5.1
+huggingface_hub==1.21.0
+idna==3.18
+multidict==6.7.1
+multiprocess==0.70.19
+numpy==2.4.6
+packaging==26.2
+propcache==0.5.2
+psutil==7.2.2
+pyarrow==24.0.0
+PyYAML==6.0.3
+regex==2026.6.28
+requests==2.34.2
+safetensors==0.8.0
+tokenizers==0.22.2
+torch==2.12.1
+tqdm==4.68.3
+transformers==5.12.1
+typing_extensions==4.16.0
+urllib3==2.7.0
+xxhash==3.8.0
+yarl==1.24.2

@@ -1,0 +1,7 @@
+# Install PyTorch for your CUDA version before the rest, e.g. on A100:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+datasets>=2.18
+transformers>=5.0,<6
+accelerate>=0.28
+tqdm
+numpy
