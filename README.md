@@ -1,6 +1,6 @@
 # Evidence Sufficiency Probes
 
-* December 2025*
+*December 2025*
 
 Can **activation probes** on an LLM detect when there is enough evidence to answer a question — and do so faster than a dedicated text classifier?
 
