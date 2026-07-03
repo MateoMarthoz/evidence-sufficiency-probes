@@ -16,14 +16,15 @@ def sample_evidence(example: dict, label: str, rng: random.Random) -> dict:
 
     num_gold = len(gold)
     num_distractors = len(distractors)
+    max_distractors = min(num_distractors, num_gold)
 
     if label == "insufficient":
         k = rng.randint(0, num_gold - 1)
-        d = rng.randint(1, num_distractors)
+        d = rng.randint(1, max_distractors)
         chosen_gold = rng.sample(gold, k)
     elif label == "sufficient":
         k = num_gold
-        d = rng.randint(0, num_distractors)
+        d = rng.randint(0, max_distractors)
         chosen_gold = gold
     else:
         raise ValueError(f"Unknown label: {label}")

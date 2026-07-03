@@ -59,7 +59,7 @@ def build_stats(
 
 
 def build(output_dir: Path, val_fraction: float, seed: int) -> dict:
-    dataset = load_dataset("hotpot_qa", "distractor")
+    dataset = load_dataset("hotpotqa/hotpot_qa", "distractor")
 
     filtered_train, train_drops = filter_dataset(dataset["train"])
     filtered_hf_val, val_drops = filter_dataset(dataset["validation"])
