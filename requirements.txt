@@ -5,3 +5,4 @@ transformers>=5.0,<6
 accelerate>=0.28
 tqdm
 numpy
+matplotlib>=3.8
