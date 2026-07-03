@@ -27,7 +27,21 @@ from methods.parsing import check_parse_examples
 
 PLOT_CHOICES = frozenset({"pr_scatter", "probe_layers", "efficiency", "summary"})
 EXPECTED_ARTIFACT_COUNT = 4
-EXPECTED_PR_SCATTER_POINTS = 1 + 19 + 32
+EXPECTED_PR_SCATTER_POINTS_BASE = 1 + 19 + 32
+EXPECTED_PR_SCATTER_POINTS_WITH_STACK = EXPECTED_PR_SCATTER_POINTS_BASE + 19
+EXPECTED_EFFICIENCY_POINTS_BASE = 3
+EXPECTED_EFFICIENCY_POINTS_WITH_STACK = 4
+METHOD4_COLOR = "#9467bd"
+
+
+def combined_probe_stack_latency(scores: EvalScores) -> float | None:
+    timing = scores.timing or {}
+    probes_latency = timing.get("probes_per_example_sec")
+    if probes_latency is None:
+        return None
+    if scores.probe_stack_latency_sec is not None:
+        return float(probes_latency) + float(scores.probe_stack_latency_sec)
+    return float(probes_latency)
 
 
 def print_sanity_stats(scores: EvalScores, split: str) -> None:
@@ -36,6 +50,12 @@ def print_sanity_stats(scores: EvalScores, split: str) -> None:
     print(f"split: {split}")
     print(f"n_examples: {n_examples}")
     print(f"method1_na_rate: {na_rate:.4f}")
+    if scores.probe_stack_scores is not None:
+        print(f"probe_stack: loaded ({len(scores.probe_stack_scores)} scores)")
+        if scores.probe_stack_latency_sec is not None:
+            print(f"probe_stack_score_latency_sec: {scores.probe_stack_latency_sec:.6f}")
+    else:
+        print("probe_stack: not found (skipping method 4)")
 
 
 def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
@@ -63,7 +83,6 @@ def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
         probe_precisions.append(precision)
         probe_recalls.append(recall)
 
-    fig, ax = plt.subplots(figsize=(8, 6))
     series = [
         (
             "Method 1: Llama N/A",
@@ -90,6 +109,25 @@ def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
             60,
         ),
     ]
+
+    if scores.probe_stack_scores is not None:
+        stack_precisions, stack_recalls = precision_recall_over_thresholds(
+            y_true,
+            scores.probe_stack_scores,
+            THRESHOLDS,
+        )
+        series.append(
+            (
+                "Method 4: Probe stack",
+                stack_precisions,
+                stack_recalls,
+                METHOD4_COLOR,
+                "D",
+                60,
+            )
+        )
+
+    fig, ax = plt.subplots(figsize=(8, 6))
 
     for name, precisions, recalls, color, marker, size in series:
         ax.scatter(
@@ -197,6 +235,19 @@ def _efficiency_points(scores: EvalScores) -> list[tuple[str, float, float, str]
             )
         )
 
+    if scores.probe_stack_scores is not None:
+        stack_latency = combined_probe_stack_latency(scores)
+        if stack_latency is not None:
+            _, stack_best_f1 = best_f1_threshold(scores.y_true, scores.probe_stack_scores)
+            points.append(
+                (
+                    "Method 4: Probe stack",
+                    stack_latency,
+                    stack_best_f1,
+                    METHOD4_COLOR,
+                )
+            )
+
     return points
 
 
@@ -295,6 +346,30 @@ def write_summary_metrics(scores: EvalScores, output_path: Path, split: str) -> 
         },
     }
 
+    if scores.probe_stack_scores is not None:
+        stack_auroc = binary_auroc(y_true, scores.probe_stack_scores)
+        stack_best_threshold, stack_best_f1 = best_f1_threshold(
+            y_true,
+            scores.probe_stack_scores,
+        )
+        stack_precision, stack_recall = precision_recall_at_threshold(
+            y_true,
+            scores.probe_stack_scores,
+            stack_best_threshold,
+        )
+        summary["method4_probe_stack"] = {
+            "auroc": stack_auroc,
+            "best_threshold": stack_best_threshold,
+            "best_f1": stack_best_f1,
+            "precision_at_best_f1": stack_precision,
+            "recall_at_best_f1": stack_recall,
+            "beats_classifier_auroc": stack_auroc > classifier_auroc,
+            "beats_classifier_best_f1": stack_best_f1 > classifier_best_f1,
+            "latency_per_example_sec": combined_probe_stack_latency(scores),
+            "probes_latency_per_example_sec": timing.get("probes_per_example_sec"),
+            "stack_score_latency_per_example_sec": scores.probe_stack_latency_sec,
+        }
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
@@ -322,8 +397,27 @@ def artifact_paths(output_dir: Path, split: str) -> dict[str, Path]:
     }
 
 
-def pr_scatter_point_count() -> int:
-    return 1 + len(THRESHOLDS) + NUM_LLAMA_LAYERS
+def pr_scatter_point_count(scores: EvalScores) -> int:
+    count = EXPECTED_PR_SCATTER_POINTS_BASE
+    if scores.probe_stack_scores is not None:
+        count += len(THRESHOLDS)
+    return count
+
+
+def expected_pr_scatter_points(scores: EvalScores) -> int:
+    if scores.probe_stack_scores is not None:
+        return EXPECTED_PR_SCATTER_POINTS_WITH_STACK
+    return EXPECTED_PR_SCATTER_POINTS_BASE
+
+
+def efficiency_point_count(scores: EvalScores) -> int:
+    return len(_efficiency_points(scores))
+
+
+def expected_efficiency_points(scores: EvalScores) -> int:
+    if scores.probe_stack_scores is not None:
+        return EXPECTED_EFFICIENCY_POINTS_WITH_STACK
+    return EXPECTED_EFFICIENCY_POINTS_BASE
 
 
 def run_smoke_checks(scores: EvalScores, output_dir: Path, split: str) -> None:
@@ -340,9 +434,21 @@ def run_smoke_checks(scores: EvalScores, output_dir: Path, split: str) -> None:
         if key not in summary:
             raise KeyError(f"summary_metrics missing key: {key}")
 
-    pr_points = pr_scatter_point_count()
-    if pr_points != EXPECTED_PR_SCATTER_POINTS:
-        raise ValueError(f"Expected {EXPECTED_PR_SCATTER_POINTS} PR scatter points, got {pr_points}")
+    if scores.probe_stack_scores is not None:
+        if "method4_probe_stack" not in summary:
+            raise KeyError("summary_metrics missing key: method4_probe_stack")
+
+    pr_points = pr_scatter_point_count(scores)
+    expected_points = expected_pr_scatter_points(scores)
+    if pr_points != expected_points:
+        raise ValueError(f"Expected {expected_points} PR scatter points, got {pr_points}")
+
+    efficiency_points = efficiency_point_count(scores)
+    expected_efficiency = expected_efficiency_points(scores)
+    if efficiency_points != expected_efficiency:
+        raise ValueError(
+            f"Expected {expected_efficiency} efficiency points, got {efficiency_points}"
+        )
 
     check_parse_examples()
 
@@ -352,7 +458,10 @@ def run_smoke_checks(scores: EvalScores, output_dir: Path, split: str) -> None:
     print(f"  method1_scores: {len(scores.method1_scores)}")
     print(f"  classifier_scores: {len(scores.classifier_scores)}")
     print(f"  probe_scores: {tuple(scores.probe_scores.shape)}")
+    if scores.probe_stack_scores is not None:
+        print(f"  probe_stack_scores: {len(scores.probe_stack_scores)}")
     print(f"pr_scatter_points: {pr_points}")
+    print(f"efficiency_points: {efficiency_points}")
     print("artifacts:")
     for path in paths.values():
         print(f"  {path}")

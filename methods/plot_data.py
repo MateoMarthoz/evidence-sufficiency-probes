@@ -12,6 +12,7 @@ from methods.eval_io import (
     classifier_path,
     examples_path,
     method1_path,
+    probe_stack_path,
     probes_path,
     timing_path,
 )
@@ -26,6 +27,8 @@ class EvalScores:
     classifier_scores: np.ndarray
     probe_scores: np.ndarray
     timing: dict | None
+    probe_stack_scores: np.ndarray | None = None
+    probe_stack_latency_sec: float | None = None
 
 
 def _load_json_if_exists(path: Path) -> dict | None:
@@ -106,6 +109,39 @@ def _pivot_probe_scores(
     return probe_scores
 
 
+def _load_probe_stack(
+    eval_dir: Path,
+    split: str,
+    canonical_ids: list[str],
+) -> tuple[np.ndarray | None, float | None]:
+    stack_path = probe_stack_path(eval_dir, split)
+    if not stack_path.exists():
+        return None, None
+
+    stack_rows = load_jsonl(stack_path)
+    stack_by_id = {row["id"]: _sigmoid(float(row["logit"])) for row in stack_rows}
+    canonical_set = set(canonical_ids)
+    if set(stack_by_id) != canonical_set:
+        missing = canonical_set - set(stack_by_id)
+        extra = set(stack_by_id) - canonical_set
+        raise ValueError(
+            f"probe_stack id mismatch with examples: missing {len(missing)}, extra {len(extra)}"
+        )
+
+    scores = np.array(
+        [stack_by_id[row_id] for row_id in canonical_ids],
+        dtype=np.float64,
+    )
+
+    score_times = [
+        float(row["score_time_sec"])
+        for row in stack_rows
+        if row.get("score_time_sec") is not None
+    ]
+    latency = float(np.mean(score_times)) if score_times else None
+    return scores, latency
+
+
 def load_eval_split(eval_dir: Path | str, split: str) -> EvalScores:
     eval_dir = Path(eval_dir)
 
@@ -139,6 +175,7 @@ def load_eval_split(eval_dir: Path | str, split: str) -> EvalScores:
     )
     probe_scores = _pivot_probe_scores(ids, probe_rows)
     timing = _load_json_if_exists(timing_path(eval_dir))
+    probe_stack_scores, probe_stack_latency_sec = _load_probe_stack(eval_dir, split, ids)
 
     return EvalScores(
         ids=ids,
@@ -147,4 +184,6 @@ def load_eval_split(eval_dir: Path | str, split: str) -> EvalScores:
         classifier_scores=classifier_scores,
         probe_scores=probe_scores,
         timing=timing,
+        probe_stack_scores=probe_stack_scores,
+        probe_stack_latency_sec=probe_stack_latency_sec,
     )
