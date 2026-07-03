@@ -12,10 +12,12 @@ from methods.eval_io import (
     classifier_path,
     examples_path,
     method1_path,
+    method5_cascade_path,
     probe_stack_path,
     probes_path,
     timing_path,
 )
+from methods.method5_cascade import Method5ConfigResult, config_result_from_dict
 from methods.parsing import parse_is_na
 
 
@@ -29,6 +31,10 @@ class EvalScores:
     timing: dict | None
     probe_stack_scores: np.ndarray | None = None
     probe_stack_latency_sec: float | None = None
+    method5_configs: list[Method5ConfigResult] | None = None
+    method5_probe_layer: int | None = None
+    method5_probe_layer_auroc: float | None = None
+    method5_probe_base_latency_sec: float | None = None
 
 
 def _load_json_if_exists(path: Path) -> dict | None:
@@ -142,6 +148,34 @@ def _load_probe_stack(
     return scores, latency
 
 
+def _load_method5_configs(
+    eval_dir: Path,
+    split: str,
+) -> tuple[
+    list[Method5ConfigResult] | None,
+    int | None,
+    float | None,
+    float | None,
+]:
+    path = method5_cascade_path(eval_dir, split)
+    if not path.exists():
+        return None, None, None, None
+
+    with path.open(encoding="utf-8") as f:
+        payload = json.load(f)
+
+    configs = payload.get("configs")
+    if not configs:
+        raise ValueError(f"{path} missing non-empty 'configs' list")
+
+    return (
+        [config_result_from_dict(row) for row in configs],
+        payload.get("probe_layer"),
+        payload.get("probe_layer_auroc"),
+        payload.get("probe_base_latency_sec"),
+    )
+
+
 def load_eval_split(eval_dir: Path | str, split: str) -> EvalScores:
     eval_dir = Path(eval_dir)
 
@@ -176,6 +210,9 @@ def load_eval_split(eval_dir: Path | str, split: str) -> EvalScores:
     probe_scores = _pivot_probe_scores(ids, probe_rows)
     timing = _load_json_if_exists(timing_path(eval_dir))
     probe_stack_scores, probe_stack_latency_sec = _load_probe_stack(eval_dir, split, ids)
+    method5_configs, method5_probe_layer, method5_probe_layer_auroc, method5_probe_base_latency_sec = (
+        _load_method5_configs(eval_dir, split)
+    )
 
     return EvalScores(
         ids=ids,
@@ -186,4 +223,8 @@ def load_eval_split(eval_dir: Path | str, split: str) -> EvalScores:
         timing=timing,
         probe_stack_scores=probe_stack_scores,
         probe_stack_latency_sec=probe_stack_latency_sec,
+        method5_configs=method5_configs,
+        method5_probe_layer=method5_probe_layer,
+        method5_probe_layer_auroc=method5_probe_layer_auroc,
+        method5_probe_base_latency_sec=method5_probe_base_latency_sec,
     )

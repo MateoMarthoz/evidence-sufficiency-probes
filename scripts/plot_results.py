@@ -22,6 +22,11 @@ from methods.metrics import (
     precision_recall_at_threshold,
     precision_recall_over_thresholds,
 )
+from methods.method5_cascade import (
+    METHOD5_COLOR,
+    METHOD5_LABEL,
+    METHOD5_MARKER,
+)
 from methods.plot_data import EvalScores, load_eval_split
 from methods.parsing import check_parse_examples
 
@@ -29,9 +34,16 @@ PLOT_CHOICES = frozenset({"pr_scatter", "probe_layers", "efficiency", "summary"}
 EXPECTED_ARTIFACT_COUNT = 4
 EXPECTED_PR_SCATTER_POINTS_BASE = 1 + 19 + 32
 EXPECTED_PR_SCATTER_POINTS_WITH_STACK = EXPECTED_PR_SCATTER_POINTS_BASE + 19
+METHOD5_CONFIG_COUNT = 6
+EXPECTED_PR_SCATTER_POINTS_WITH_METHOD5 = EXPECTED_PR_SCATTER_POINTS_WITH_STACK + METHOD5_CONFIG_COUNT
 EXPECTED_EFFICIENCY_POINTS_BASE = 3
 EXPECTED_EFFICIENCY_POINTS_WITH_STACK = 4
+EXPECTED_EFFICIENCY_POINTS_WITH_METHOD5 = EXPECTED_EFFICIENCY_POINTS_WITH_STACK + METHOD5_CONFIG_COUNT
 METHOD4_COLOR = "#9467bd"
+METHOD4_MARKER = "v"
+METHOD1_LABEL = "Method 1: Llama N/A"
+README_PR_AXIS_MIN = 0.75
+README_PR_AXIS_MAX = 1.0
 
 
 def combined_probe_stack_latency(scores: EvalScores) -> float | None:
@@ -39,9 +51,8 @@ def combined_probe_stack_latency(scores: EvalScores) -> float | None:
     probes_latency = timing.get("probes_per_example_sec")
     if probes_latency is None:
         return None
-    if scores.probe_stack_latency_sec is not None:
-        return float(probes_latency) + float(scores.probe_stack_latency_sec)
-    return float(probes_latency)
+    stack_score = scores.probe_stack_latency_sec or 0.0
+    return float(probes_latency) + float(stack_score)
 
 
 def print_sanity_stats(scores: EvalScores, split: str) -> None:
@@ -56,9 +67,18 @@ def print_sanity_stats(scores: EvalScores, split: str) -> None:
             print(f"probe_stack_score_latency_sec: {scores.probe_stack_latency_sec:.6f}")
     else:
         print("probe_stack: not found (skipping method 4)")
+    if scores.method5_configs is not None:
+        print(f"method5_cascade: loaded ({len(scores.method5_configs)} configs)")
+        if scores.method5_probe_layer is not None:
+            print(
+                f"  probe layer {scores.method5_probe_layer} "
+                f"(AUROC={scores.method5_probe_layer_auroc:.4f})"
+            )
+    else:
+        print("method5_cascade: not found (skipping method 5)")
 
 
-def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
+def _build_pr_scatter_series(scores: EvalScores) -> list[tuple[str, np.ndarray, np.ndarray, str, str, int]]:
     y_true = scores.y_true
 
     method1_precision, method1_recall = precision_recall_at_threshold(
@@ -83,9 +103,9 @@ def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
         probe_precisions.append(precision)
         probe_recalls.append(recall)
 
-    series = [
+    series: list[tuple[str, np.ndarray, np.ndarray, str, str, int]] = [
         (
-            "Method 1: Llama N/A",
+            METHOD1_LABEL,
             np.array([method1_precision]),
             np.array([method1_recall]),
             "#1f77b4",
@@ -122,10 +142,38 @@ def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
                 stack_precisions,
                 stack_recalls,
                 METHOD4_COLOR,
-                "D",
+                METHOD4_MARKER,
                 60,
             )
         )
+
+    if scores.method5_configs is not None:
+        series.append(
+            (
+                METHOD5_LABEL,
+                np.array([cfg.precision for cfg in scores.method5_configs]),
+                np.array([cfg.recall for cfg in scores.method5_configs]),
+                METHOD5_COLOR,
+                METHOD5_MARKER,
+                80,
+            )
+        )
+
+    return series
+
+
+def plot_pr_scatter(
+    scores: EvalScores,
+    output_path: Path,
+    split: str,
+    *,
+    include_method1: bool = True,
+    axis_min: float = -0.02,
+    axis_max: float = 1.02,
+) -> None:
+    series = _build_pr_scatter_series(scores)
+    if not include_method1:
+        series = [entry for entry in series if entry[0] != METHOD1_LABEL]
 
     fig, ax = plt.subplots(figsize=(8, 6))
 
@@ -142,9 +190,12 @@ def plot_pr_scatter(scores: EvalScores, output_path: Path, split: str) -> None:
 
     ax.set_xlabel("Recall (sufficient)")
     ax.set_ylabel("Precision (sufficient)")
-    ax.set_title(f"Precision–Recall tradeoff on {split} set")
-    ax.set_xlim(-0.02, 1.02)
-    ax.set_ylim(-0.02, 1.02)
+    title = f"Precision–Recall tradeoff on {split} set"
+    if not include_method1:
+        title += " (Methods 2–5)"
+    ax.set_title(title)
+    ax.set_xlim(axis_min, axis_max)
+    ax.set_ylim(axis_min, axis_max)
     ax.grid(True, alpha=0.3)
     ax.legend(loc="best")
     fig.tight_layout()
@@ -188,20 +239,25 @@ def plot_probe_metrics_by_layer(scores: EvalScores, output_path: Path, split: st
     plt.close(fig)
 
 
-def _efficiency_points(scores: EvalScores) -> list[tuple[str, float, float, str]]:
+def _efficiency_points(
+    scores: EvalScores,
+    *,
+    include_method1: bool = True,
+) -> list[tuple[str, float, float, str]]:
     timing = scores.timing or {}
     points: list[tuple[str, float, float, str]] = []
 
-    method1_latency = timing.get("method1_per_example_sec")
-    if method1_latency is not None:
-        points.append(
-            (
-                "Method 1: Llama N/A",
-                float(method1_latency),
-                f1_at_threshold(scores.y_true, scores.method1_scores, 0.5),
-                "#1f77b4",
+    if include_method1:
+        method1_latency = timing.get("method1_per_example_sec")
+        if method1_latency is not None:
+            points.append(
+                (
+                    METHOD1_LABEL,
+                    float(method1_latency),
+                    f1_at_threshold(scores.y_true, scores.method1_scores, 0.5),
+                    "#1f77b4",
+                )
             )
-        )
 
     classifier_latency = timing.get("classifier_per_example_sec")
     if classifier_latency is not None:
@@ -248,22 +304,76 @@ def _efficiency_points(scores: EvalScores) -> list[tuple[str, float, float, str]
                 )
             )
 
+    if scores.method5_configs is not None:
+        for cfg in scores.method5_configs:
+            if cfg.latency_per_example_sec is not None:
+                points.append(
+                    (
+                        METHOD5_LABEL,
+                        cfg.latency_per_example_sec,
+                        cfg.f1,
+                        METHOD5_COLOR,
+                    )
+                )
+
     return points
 
 
-def plot_metric_vs_latency(scores: EvalScores, output_path: Path, split: str) -> bool:
-    points = _efficiency_points(scores)
+def plot_metric_vs_latency(
+    scores: EvalScores,
+    output_path: Path,
+    split: str,
+    *,
+    include_method1: bool = True,
+) -> bool:
+    points = _efficiency_points(scores, include_method1=include_method1)
     if not points:
         print("Skipping efficiency plot: no per-method latency data in timing.json")
         return False
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    for label, latency, f1, color in points:
+    method5_points = [p for p in points if p[0] == METHOD5_LABEL]
+    other_points = [p for p in points if p[0] != METHOD5_LABEL]
+
+    for label, latency, f1, color in other_points:
         ax.scatter(latency, f1, c=color, s=80, alpha=0.85, label=label)
+
+    if method5_points:
+        m5_lats = [p[1] for p in method5_points]
+        m5_f1s = [p[2] for p in method5_points]
+        ax.scatter(
+            m5_lats,
+            m5_f1s,
+            c=METHOD5_COLOR,
+            marker=METHOD5_MARKER,
+            s=90,
+            alpha=0.85,
+            label=METHOD5_LABEL,
+        )
+        if len(method5_points) >= 2:
+            sorted_pairs = sorted(zip(m5_lats, m5_f1s), key=lambda pair: pair[0])
+            ax.plot(
+                [p[0] for p in sorted_pairs],
+                [p[1] for p in sorted_pairs],
+                color=METHOD5_COLOR,
+                alpha=0.35,
+                linewidth=1.5,
+                zorder=1,
+            )
 
     ax.set_xlabel("Per-example latency (sec)")
     ax.set_ylabel("F1 (sufficient)")
-    ax.set_title(f"F1 vs latency ({split})")
+    title = f"F1 vs latency ({split})"
+    if not include_method1:
+        title += " (Methods 2–5)"
+    ax.set_title(title)
+
+    if not include_method1:
+        max_latency = max(p[1] for p in points)
+        ax.set_xlim(-0.0002, max_latency * 1.12)
+        f1_values = [p[2] for p in points]
+        ax.set_ylim(min(f1_values) - 0.015, max(f1_values) + 0.008)
+
     ax.grid(True, alpha=0.3)
     ax.legend(loc="best")
     fig.tight_layout()
@@ -370,6 +480,30 @@ def write_summary_metrics(scores: EvalScores, output_path: Path, split: str) -> 
             "stack_score_latency_per_example_sec": scores.probe_stack_latency_sec,
         }
 
+    if scores.method5_configs is not None:
+        summary["method5_cascade"] = {
+            "n_configs": len(scores.method5_configs),
+            "probe_layer": scores.method5_probe_layer,
+            "probe_layer_auroc": scores.method5_probe_layer_auroc,
+            "probe_base_latency_sec": scores.method5_probe_base_latency_sec,
+            "classifier_latency_sec": timing.get("classifier_per_example_sec"),
+            "configs": [
+                {
+                    "id": cfg.id,
+                    "name": cfg.name,
+                    "low_threshold": cfg.low_threshold,
+                    "high_threshold": cfg.high_threshold,
+                    "classifier_threshold": cfg.classifier_threshold,
+                    "precision": cfg.precision,
+                    "recall": cfg.recall,
+                    "f1": cfg.f1,
+                    "frac_classifier": cfg.frac_classifier,
+                    "latency_per_example_sec": cfg.latency_per_example_sec,
+                }
+                for cfg in scores.method5_configs
+            ],
+        }
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
@@ -401,10 +535,14 @@ def pr_scatter_point_count(scores: EvalScores) -> int:
     count = EXPECTED_PR_SCATTER_POINTS_BASE
     if scores.probe_stack_scores is not None:
         count += len(THRESHOLDS)
+    if scores.method5_configs is not None:
+        count += len(scores.method5_configs)
     return count
 
 
 def expected_pr_scatter_points(scores: EvalScores) -> int:
+    if scores.method5_configs is not None:
+        return EXPECTED_PR_SCATTER_POINTS_WITH_METHOD5
     if scores.probe_stack_scores is not None:
         return EXPECTED_PR_SCATTER_POINTS_WITH_STACK
     return EXPECTED_PR_SCATTER_POINTS_BASE
@@ -415,6 +553,8 @@ def efficiency_point_count(scores: EvalScores) -> int:
 
 
 def expected_efficiency_points(scores: EvalScores) -> int:
+    if scores.method5_configs is not None:
+        return EXPECTED_EFFICIENCY_POINTS_WITH_METHOD5
     if scores.probe_stack_scores is not None:
         return EXPECTED_EFFICIENCY_POINTS_WITH_STACK
     return EXPECTED_EFFICIENCY_POINTS_BASE
@@ -438,6 +578,12 @@ def run_smoke_checks(scores: EvalScores, output_dir: Path, split: str) -> None:
         if "method4_probe_stack" not in summary:
             raise KeyError("summary_metrics missing key: method4_probe_stack")
 
+    if scores.method5_configs is not None:
+        if "method5_cascade" not in summary:
+            raise KeyError("summary_metrics missing key: method5_cascade")
+        if summary["method5_cascade"]["n_configs"] != len(scores.method5_configs):
+            raise ValueError("method5_cascade config count mismatch in summary")
+
     pr_points = pr_scatter_point_count(scores)
     expected_points = expected_pr_scatter_points(scores)
     if pr_points != expected_points:
@@ -460,12 +606,34 @@ def run_smoke_checks(scores: EvalScores, output_dir: Path, split: str) -> None:
     print(f"  probe_scores: {tuple(scores.probe_scores.shape)}")
     if scores.probe_stack_scores is not None:
         print(f"  probe_stack_scores: {len(scores.probe_stack_scores)}")
+    if scores.method5_configs is not None:
+        print(f"  method5_configs: {len(scores.method5_configs)}")
     print(f"pr_scatter_points: {pr_points}")
     print(f"efficiency_points: {efficiency_points}")
     print("artifacts:")
     for path in paths.values():
         print(f"  {path}")
     print("smoke test passed")
+
+
+def write_readme_figures(scores: EvalScores, output_dir: Path, split: str) -> None:
+    """Publication-style plots for README: exclude Method 1, zoom PR axes."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    plot_metric_vs_latency(
+        scores,
+        output_dir / f"metric_vs_latency_{split}.png",
+        split,
+        include_method1=False,
+    )
+    plot_pr_scatter(
+        scores,
+        output_dir / f"pr_scatter_{split}.png",
+        split,
+        include_method1=False,
+        axis_min=README_PR_AXIS_MIN,
+        axis_max=README_PR_AXIS_MAX,
+    )
 
 
 def main() -> None:
@@ -478,6 +646,11 @@ def main() -> None:
         default="all",
         help="Comma-separated plot keys: pr_scatter,probe_layers,efficiency,summary (default: all)",
     )
+    parser.add_argument(
+        "--readme-figures",
+        action="store_true",
+        help="Also write trimmed PR + latency plots to figures/ for README",
+    )
     args = parser.parse_args()
 
     selected_plots = parse_plot_selection(args.plots)
@@ -485,6 +658,12 @@ def main() -> None:
     print_sanity_stats(scores, args.split)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.readme_figures:
+        readme_dir = ROOT / "figures"
+        write_readme_figures(scores, readme_dir, args.split)
+        print(f"Wrote {readme_dir / f'metric_vs_latency_{args.split}.png'}")
+        print(f"Wrote {readme_dir / f'pr_scatter_{args.split}.png'}")
 
     if "pr_scatter" in selected_plots:
         output_path = args.output_dir / f"pr_scatter_{args.split}.png"

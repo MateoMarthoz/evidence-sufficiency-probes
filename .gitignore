@@ -1,3 +1,60 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+*.egg-info/
+.dist-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Generated dataset (scripts/build_dataset.py)
 data/processed/
-outputs/
-outputs/eval/
+
+# Large artifacts — not in git; regenerate via training / eval scripts
+# (No Git LFS in this repo; these paths are the binary blobs that would use it.)
+
+# Cached Llama activations (scripts/extract_activations.py)
+outputs/activations/**/layer_*.pt
+outputs/activations/**/labels.pt
+
+# Per-layer probes + stack (scripts/train_probes.py, train_probe_stack.py)
+outputs/probes/layer_*.pt
+outputs/probes/stack/stack.pt
+
+# Classifier weights (scripts/train_classifier.py)
+outputs/classifier/**/model.safetensors
+outputs/classifier/**/optimizer.pt
+outputs/classifier/checkpoint-40450/
+
+# Eval JSONL logs (eval/eval_methods.py, score_*.py)
+outputs/eval/**/examples.jsonl
+outputs/eval/**/prompts.jsonl
+outputs/eval/**/method1.jsonl
+outputs/eval/**/classifier.jsonl
+outputs/eval/**/probes.jsonl
+outputs/eval/**/probe_stack.jsonl
+outputs/eval/**/method5_cascade.json
+
+# Regenerated plots (scripts/plot_results.py) — published copies live in figures/
+outputs/eval/plots/
+outputs/eval/analysis/
+
+# Eval / training metadata (small JSON; regenerate with pipeline)
+outputs/eval/run_manifest.json
+outputs/eval/timing.json
+outputs/classifier/metrics.json
+outputs/classifier/checkpoint-best/
+outputs/probes/metrics.json
+outputs/probes/stack/metrics.json
+outputs/activations/**/meta.json
+outputs/activations/**/ids.json

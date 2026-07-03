@@ -47,6 +47,10 @@ def probe_stack_path(output_dir: Path | str, split: str) -> Path:
     return eval_split_dir(output_dir, split) / "probe_stack.jsonl"
 
 
+def method5_cascade_path(output_dir: Path | str, split: str) -> Path:
+    return eval_split_dir(output_dir, split) / "method5_cascade.json"
+
+
 def ensure_eval_dirs(output_dir: Path | str, split: str) -> Path:
     split_dir = eval_split_dir(output_dir, split)
     split_dir.mkdir(parents=True, exist_ok=True)

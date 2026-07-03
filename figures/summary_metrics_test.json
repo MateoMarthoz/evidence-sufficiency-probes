@@ -1,0 +1,283 @@
+{
+  "split": "test",
+  "n_examples": 14734,
+  "method1": {
+    "na_rate": 0.02830188679245283,
+    "threshold": 0.5,
+    "precision": 0.4966124188028218,
+    "recall": 0.9651147006922763,
+    "f1": 0.6557830658550083,
+    "auroc": 0.4919404306648598,
+    "latency_per_example_sec": 0.13744844602858586
+  },
+  "method2": {
+    "auroc": 0.9744098730763091,
+    "best_threshold": 0.05,
+    "best_f1": 0.922356973372001,
+    "precision_at_best_f1": 0.8964766175528507,
+    "recall_at_best_f1": 0.9497760282340165,
+    "latency_per_example_sec": 0.006941871883432836
+  },
+  "method3": {
+    "probe_threshold": 0.5,
+    "best_layer_by_auroc": 15,
+    "best_auroc": 0.9496559309968962,
+    "f1_at_best_layer": 0.8892088214122112,
+    "latency_per_example_sec": 0.0011032457629430322,
+    "per_layer": [
+      {
+        "layer": 0,
+        "auroc": 0.7741166464038661,
+        "f1_at_probe_threshold": 0.6923715907517651
+      },
+      {
+        "layer": 1,
+        "auroc": 0.7885986817421189,
+        "f1_at_probe_threshold": 0.7096204766107679
+      },
+      {
+        "layer": 2,
+        "auroc": 0.8626102716229889,
+        "f1_at_probe_threshold": 0.7930632845865149
+      },
+      {
+        "layer": 3,
+        "auroc": 0.893953144647025,
+        "f1_at_probe_threshold": 0.8188882247459652
+      },
+      {
+        "layer": 4,
+        "auroc": 0.9007158093825054,
+        "f1_at_probe_threshold": 0.8301300718307126
+      },
+      {
+        "layer": 5,
+        "auroc": 0.9031215866234306,
+        "f1_at_probe_threshold": 0.8258880516684607
+      },
+      {
+        "layer": 6,
+        "auroc": 0.9060115300349314,
+        "f1_at_probe_threshold": 0.8291096354519583
+      },
+      {
+        "layer": 7,
+        "auroc": 0.9134123426241143,
+        "f1_at_probe_threshold": 0.8412602849688943
+      },
+      {
+        "layer": 8,
+        "auroc": 0.917069301651886,
+        "f1_at_probe_threshold": 0.8434384263001886
+      },
+      {
+        "layer": 9,
+        "auroc": 0.9244276066734043,
+        "f1_at_probe_threshold": 0.8595894888220682
+      },
+      {
+        "layer": 10,
+        "auroc": 0.9300529221981244,
+        "f1_at_probe_threshold": 0.8646631057339598
+      },
+      {
+        "layer": 11,
+        "auroc": 0.9334111490219326,
+        "f1_at_probe_threshold": 0.8643486448315287
+      },
+      {
+        "layer": 12,
+        "auroc": 0.9429846013341997,
+        "f1_at_probe_threshold": 0.8804333637906279
+      },
+      {
+        "layer": 13,
+        "auroc": 0.9459219534893508,
+        "f1_at_probe_threshold": 0.8839992022867779
+      },
+      {
+        "layer": 14,
+        "auroc": 0.9492170362150288,
+        "f1_at_probe_threshold": 0.8856971073552008
+      },
+      {
+        "layer": 15,
+        "auroc": 0.9496559309968962,
+        "f1_at_probe_threshold": 0.8892088214122112
+      },
+      {
+        "layer": 16,
+        "auroc": 0.949040335922917,
+        "f1_at_probe_threshold": 0.87266459841434
+      },
+      {
+        "layer": 17,
+        "auroc": 0.9470849325339308,
+        "f1_at_probe_threshold": 0.8825862752875843
+      },
+      {
+        "layer": 18,
+        "auroc": 0.9467854448855483,
+        "f1_at_probe_threshold": 0.8834071820646784
+      },
+      {
+        "layer": 19,
+        "auroc": 0.9463049638096981,
+        "f1_at_probe_threshold": 0.8814957748353184
+      },
+      {
+        "layer": 20,
+        "auroc": 0.9453980804231019,
+        "f1_at_probe_threshold": 0.8819353142256114
+      },
+      {
+        "layer": 21,
+        "auroc": 0.9439144612864125,
+        "f1_at_probe_threshold": 0.8819636316905481
+      },
+      {
+        "layer": 22,
+        "auroc": 0.9434498813943051,
+        "f1_at_probe_threshold": 0.8781273056543029
+      },
+      {
+        "layer": 23,
+        "auroc": 0.9418115251300705,
+        "f1_at_probe_threshold": 0.8788376832555388
+      },
+      {
+        "layer": 24,
+        "auroc": 0.9405172645858768,
+        "f1_at_probe_threshold": 0.8773321198725866
+      },
+      {
+        "layer": 25,
+        "auroc": 0.9386020287294039,
+        "f1_at_probe_threshold": 0.8736744432661717
+      },
+      {
+        "layer": 26,
+        "auroc": 0.938868958565882,
+        "f1_at_probe_threshold": 0.8637175436186288
+      },
+      {
+        "layer": 27,
+        "auroc": 0.9371973995981663,
+        "f1_at_probe_threshold": 0.8752493083703274
+      },
+      {
+        "layer": 28,
+        "auroc": 0.9364977843644342,
+        "f1_at_probe_threshold": 0.874776614756191
+      },
+      {
+        "layer": 29,
+        "auroc": 0.9359370787763989,
+        "f1_at_probe_threshold": 0.8748249076785942
+      },
+      {
+        "layer": 30,
+        "auroc": 0.9350941317832989,
+        "f1_at_probe_threshold": 0.8716581018669095
+      },
+      {
+        "layer": 31,
+        "auroc": 0.9294229184037666,
+        "f1_at_probe_threshold": 0.8566988716978583
+      }
+    ]
+  },
+  "method4_probe_stack": {
+    "auroc": 0.9514665654395714,
+    "best_threshold": 0.39999999999999997,
+    "best_f1": 0.8909750097112521,
+    "precision_at_best_f1": 0.8517143210793415,
+    "recall_at_best_f1": 0.9340301343830596,
+    "beats_classifier_auroc": false,
+    "beats_classifier_best_f1": false,
+    "latency_per_example_sec": 0.001111091123809157,
+    "probes_latency_per_example_sec": 0.0011032457629430322,
+    "stack_score_latency_per_example_sec": 7.84536086612468e-06
+  },
+  "method5_cascade": {
+    "n_configs": 6,
+    "probe_layer": 15,
+    "probe_layer_auroc": 0.9496559309968962,
+    "probe_base_latency_sec": 0.0011032457629430322,
+    "classifier_latency_sec": 0.006941871883432836,
+    "configs": [
+      {
+        "id": "very_cheap",
+        "name": "Very cheap cascade",
+        "low_threshold": 0.35,
+        "high_threshold": 0.45,
+        "classifier_threshold": 0.05,
+        "precision": 0.8450500422042687,
+        "recall": 0.9512691733405728,
+        "f1": 0.8950191570881226,
+        "frac_classifier": 0.028166146328220443,
+        "latency_per_example_sec": 0.0012987715422035607
+      },
+      {
+        "id": "cheap_better",
+        "name": "Cheap but clearly better",
+        "low_threshold": 0.25,
+        "high_threshold": 0.6,
+        "classifier_threshold": 0.05,
+        "precision": 0.8657065484982767,
+        "recall": 0.9546626849463825,
+        "f1": 0.9080111032212252,
+        "frac_classifier": 0.1012623863173612,
+        "latency_per_example_sec": 0.0018061962753688357
+      },
+      {
+        "id": "good_tradeoff",
+        "name": "Good tradeoff",
+        "low_threshold": 0.2,
+        "high_threshold": 0.65,
+        "classifier_threshold": 0.05,
+        "precision": 0.8703635243376463,
+        "recall": 0.9587348988733542,
+        "f1": 0.912414416742023,
+        "frac_classifier": 0.13519750237545813,
+        "latency_per_example_sec": 0.002041769503393569
+      },
+      {
+        "id": "low_usage",
+        "name": "Low usage, near classifier",
+        "low_threshold": 0.15,
+        "high_threshold": 0.8,
+        "classifier_threshold": 0.1,
+        "precision": 0.8938561757568017,
+        "recall": 0.9499117686982489,
+        "f1": 0.9210318504869702,
+        "frac_classifier": 0.2333378580154744,
+        "latency_per_example_sec": 0.002723047278841097
+      },
+      {
+        "id": "near_max_f1",
+        "name": "Near-max F1",
+        "low_threshold": 0.1,
+        "high_threshold": 0.9,
+        "classifier_threshold": 0.05,
+        "precision": 0.8961636828644501,
+        "recall": 0.9512691733405728,
+        "f1": 0.9228945808915521,
+        "frac_classifier": 0.36201981810777795,
+        "latency_per_example_sec": 0.0036163409595108852
+      },
+      {
+        "id": "max_f1",
+        "name": "Max F1",
+        "low_threshold": 0.1,
+        "high_threshold": 0.95,
+        "classifier_threshold": 0.05,
+        "precision": 0.9004122648801856,
+        "recall": 0.9486901045201575,
+        "f1": 0.9239209465265384,
+        "frac_classifier": 0.47495588434912445,
+        "latency_per_example_sec": 0.004400328662377197
+      }
+    ]
+  }
+}
